@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchChannels, fetchEvents, fetchGame } from "./api";
 import { accountIcon, accountType, ago, mostActive } from "./compare";
 import { CompareTable } from "./components/CompareTable";
@@ -31,7 +31,13 @@ interface Props {
   fetcher?: typeof fetch;
 }
 
-export default function App({ fetcher = (...a) => fetch(...a) }: Props) {
+// The browser's fetch, made once. (12/02/2026: it was the default parameter `(...a) => fetch(...a)`, a new function on
+// every render, so loadLists and loadGames were new on every render too: the first load's effect ran again after each
+// load set its state, reading /channels and up to six pages of /array/events in an endless loop, about 4,000 relay
+// requests a minute from one open tab, and the five-minute refresh's timer was torn down and set again on every render.)
+const browserFetch: typeof fetch = (...a) => fetch(...a);
+
+export default function App({ fetcher = browserFetch }: Props) {
   const [channels, setChannels] = useState<Channel[] | null>(null);
   const [events, setEvents] = useState<ArrayEvent[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
@@ -56,15 +62,23 @@ export default function App({ fetcher = (...a) => fetch(...a) }: Props) {
     }
   }, [fetcher]);
 
+  // the players whose page is being read now: a player isn't asked for again while their read is out (12/02/2026: each
+  // answer that came in ran the effect below again, and the players still waiting were asked for a second time)
+  const asking = useRef(new Set<string>());
+
   const loadGames = useCallback(
     async (which: string[]) => {
+      const ask = which.filter((c) => !asking.current.has(c));
+      for (const c of ask) asking.current.add(c);
       await Promise.all(
-        which.map(async (c) => {
+        ask.map(async (c) => {
           try {
             const answer = await fetchGame(c, fetcher);
             setGames((g) => ({ ...g, [c]: { answer, error: null } }));
           } catch (err) {
             setGames((g) => ({ ...g, [c]: { answer: g[c]?.answer ?? null, error: String((err as Error).message || err) } }));
+          } finally {
+            asking.current.delete(c);
           }
         }),
       );

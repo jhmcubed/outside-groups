@@ -50,6 +50,31 @@ describe("the board", () => {
     expect(screen.getByText("Vorkath · kills 39–40")).toBeInTheDocument();
   });
 
+  it("reads the relay once at the start with the browser's own fetch, not over and over", async () => {
+    // as the live page runs it: no fetcher given, so the default is used (12/02/2026: a new default on every render
+    // reloaded the lists in an endless loop, about 4,000 relay requests a minute from one open tab)
+    const relay = fakeRelay();
+    const reads: string[] = [];
+    const real = globalThis.fetch;
+    // each answer a timer's turn later, as a network's would be, so a loop can't starve the test's own timer
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      reads.push(new URL(String(input)).pathname);
+      await new Promise((r) => setTimeout(r, 1));
+      return relay(input, init);
+    }) as typeof fetch;
+    try {
+      setAddress("/?p=alpha,bravo");
+      render(<App />);
+      await screen.findByRole("table");
+      await new Promise((r) => setTimeout(r, 300));
+      expect(reads.filter((p) => p === "/channels")).toHaveLength(1);
+      expect(reads.filter((p) => p === "/array/events")).toHaveLength(1);
+      expect(reads.filter((p) => p.startsWith("/game/")).sort()).toEqual(["/game/alpha", "/game/bravo"]);
+    } finally {
+      globalThis.fetch = real;
+    }
+  });
+
   it("says so when the relay can't be reached", async () => {
     const down = (async () => new Response("down", { status: 503 })) as unknown as typeof fetch;
     render(<App fetcher={down} />);
