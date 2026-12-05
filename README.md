@@ -1,6 +1,6 @@
 # Outside groups
 
-**Your friends' Old School RuneScape accounts side by side.** Pick up to eight players with an [outside.wiki](https://outside.wiki) page and compare them: totals, every skill, kill counts, personal bests (fastest lit), and a feed of what the group's been doing lately.
+**Your friends' Old School RuneScape accounts side by side.** Pick up to eight players with an [outside.wiki](https://outside.wiki) page and compare them: totals, every skill, kill counts, personal bests (fastest lit), and the field reports of what the group's been doing lately.
 
 **Live:** https://outside-groups.pages.dev
 
